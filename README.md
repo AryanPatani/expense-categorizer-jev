@@ -33,8 +33,8 @@ threshold, the transaction becomes `needs_review` instead of a guess.
 
 | File | Purpose |
 |---|---|
-| `categorizer.py` | Core logic and category definitions |
-| `baseline.py` | Keyword-matching baseline (built for merchant names, so a weak comparison) |
+| `expense_categorizer/` | API service, Jev and fake categorizers, storage |
+| `expense_categorizer/baseline.py` | Keyword-matching baseline (built for merchant names, so a weak comparison) |
 | `evaluate.py` | Accuracy, coverage and latency on a labeled CSV |
 | `analyze_results.py` | Threshold sweep, per-category accuracy, confident mistakes |
 | `compare_runs.py` | Compares repeated runs: which rows are stable errors vs. noise |
@@ -115,8 +115,11 @@ v2 groceries: Items bought to take home: vegetables, milk, bread, eggs, sauces, 
 
 ```
 pip install -r requirements.txt
-$env:TYPESAFE_API_KEY = "your-key"        # PowerShell; use export on Mac/Linux
-python categorizer.py                      # smoke test
+$env:TYPESAFE_API_KEY = "your-key"        # PowerShell; use export on Mac/Linux (only needed for Jev mode)
+docker compose up -d                        # local Postgres
+$env:DATABASE_URL = "postgresql+psycopg://expenses:devpassword@localhost:5432/expenses"
+alembic upgrade head
+uvicorn expense_categorizer.api.main:app --reload
 python evaluate.py data/expenses_labeled.csv
 python analyze_results.py
 streamlit run app.py

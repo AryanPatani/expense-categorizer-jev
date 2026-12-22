@@ -1,4 +1,6 @@
-"""A dumb keyword baseline. If Jev can't beat this, you don't need AI."""
+"""A dumb keyword baseline. If the model can't beat this, you don't need AI."""
+from __future__ import annotations
+
 KEYWORDS = {
     "food": ["swiggy", "zomato", "restaurant", "cafe", "starbucks", "mcdonald", "pizza", "dominos"],
     "groceries": ["bigbasket", "blinkit", "zepto", "dmart", "supermarket", "grocery", "reliance fresh"],
@@ -11,9 +13,14 @@ KEYWORDS = {
 }
 
 
-def baseline_categorize(description: str) -> str:
+def baseline_match(description: str) -> str | None:
+    """Return the matching category, or None when no keyword matches."""
     d = description.lower()
     for category, words in KEYWORDS.items():
         if any(w in d for w in words):
             return category
-    return "other"
+    return None
+
+
+def baseline_categorize(description: str) -> str:
+    return baseline_match(description) or "other"

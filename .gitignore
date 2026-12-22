@@ -15,3 +15,12 @@ __pycache__/
 *.pyc
 .venv/
 .streamlit/secrets.toml
+
+.env.*
+!.env.example
+*.db
+*.sqlite3
+*.sql
+*.log
+pgdata/
+results_fake.csv

@@ -126,3 +126,9 @@ streamlit run app.py
 ```
 
 Use your own labeled CSV with the columns `description,amount,true_category`.
+
+## Regression tests
+
+`tests/test_regression.py` replays frozen outputs in `recordings/synthetic_v2.json`
+for the 87 synthetic notes to check my code and routing logic. It is NOT a measure
+of the live model's accuracy.

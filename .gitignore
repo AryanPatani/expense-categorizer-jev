@@ -5,6 +5,7 @@
 # Private data: real transactions stay local. Only the synthetic sample is published.
 data/*
 !data/expenses_labeled.csv
+!data/sample_notes.csv
 
 # Evaluation outputs (they copy your transaction text)
 results*.csv

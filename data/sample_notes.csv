@@ -1,0 +1,48 @@
+description,amount,true_category
+vada pav,20,food
+chai,15,food
+cold coffee,90,food
+zomato,340,food
+biryani,220,food
+mess,2500,food
+ice cream,60,food
+lunch with friends,400,food
+eggs,72,groceries
+bread,45,groceries
+blinkit,230,groceries
+vegetables,110,groceries
+rice,180,groceries
+biscuits,30,groceries
+uber,210,transport
+train pass,215,transport
+bus,25,transport
+ola,180,transport
+parking,30,transport
+auto to station,60,transport
+flight ticket,5400,travel
+ixigo,780,travel
+pune train,310,travel
+oyo,1200,travel
+airtel recharge,299,bills
+wifi,590,bills
+rent,6000,bills
+light bill,740,bills
+vi recharge,199,bills
+apollo pharmacy,210,health
+crocin,30,health
+doctor visit,500,health
+gym,1200,health
+eye drops,85,health
+spotify,119,entertainment
+netflix,199,entertainment
+bgmi uc,160,entertainment
+bookmyshow,540,entertainment
+charger,350,shopping
+phone cover,199,shopping
+notebook,60,shopping
+myntra,1299,shopping
+atm withdrawal,2000,other
+paid back,300,other
+xerox,6,other
+exam fees,1250,other
+tailor,150,other

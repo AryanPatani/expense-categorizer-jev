@@ -117,7 +117,7 @@ v2 groceries: Items bought to take home: vegetables, milk, bread, eggs, sauces, 
 pip install -r requirements.txt
 $env:TYPESAFE_API_KEY = "your-key"        # PowerShell; use export on Mac/Linux (only needed for Jev mode)
 docker compose up -d                        # local Postgres
-$env:DATABASE_URL = "postgresql+psycopg://expenses:devpassword@localhost:5432/expenses"
+$env:DATABASE_URL = "postgresql+psycopg://expenses:devpassword@127.0.0.1:5432/expenses"
 alembic upgrade head
 uvicorn expense_categorizer.api.main:app --reload
 python evaluate.py data/expenses_labeled.csv

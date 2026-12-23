@@ -16,6 +16,10 @@ __pycache__/
 .venv/
 .streamlit/secrets.toml
 
+# Test artifacts (regenerated on every run, never commit)
+.coverage
+.pytest_cache/
+
 .env.*
 !.env.example
 *.db

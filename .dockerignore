@@ -1,0 +1,20 @@
+# Everything Docker must never see. The build context is uploaded to the daemon,
+# so excluding private data here matters even though the Dockerfile never copies it.
+.git
+.gitignore
+data/
+results*.csv
+holdout*.csv
+.env
+.env.*
+!.env.example
+tests/
+demo/
+__pycache__/
+*.pyc
+recordings/
+docs/
+.venv/
+venv/
+.pytest_cache/
+.coverage

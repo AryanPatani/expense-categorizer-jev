@@ -15,6 +15,18 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      # Inside the compose network the database answers to its service name "db".
+      DATABASE_URL: postgresql+psycopg://expenses:devpassword@db:5432/expenses
+      # Fake by default so no credits are ever spent by accident. No key lives here.
+      CATEGORIZER_MODE: fake
 
 volumes:
   pgdata:

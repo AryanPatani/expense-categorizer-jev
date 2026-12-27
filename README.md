@@ -1,5 +1,7 @@
 # Expense Categorizer with Jev
 
+[![CI](https://github.com/AryanPatani/expense-categorizer-jev/actions/workflows/ci.yml/badge.svg)](https://github.com/AryanPatani/expense-categorizer-jev/actions/workflows/ci.yml)
+
 Classifies short UPI payment notes (`chai`, `auto to station`, `AC service`) into spending
 categories using **Jev**, TypeSafe AI's "System One" model, which returns typed, probabilistic
 decisions instead of free text. Low-confidence predictions can be routed to manual review.
@@ -126,6 +128,31 @@ streamlit run app.py
 ```
 
 Use your own labeled CSV with the columns `description,amount,true_category`.
+
+## Running the tests
+
+```powershell
+pip install -r requirements-dev.txt
+pytest -rs            # the 1 skip is the optional live-model test
+```
+
+Database tests need a test database. The suite refuses any database whose name
+does not end with `_test`, so your dev data is never at risk:
+
+```powershell
+docker compose up -d
+docker compose exec db psql -U expenses -d expenses -c "CREATE DATABASE expenses_test OWNER expenses;"
+$env:DATABASE_URL = "postgresql+psycopg://expenses:devpassword@127.0.0.1:5432/expenses_test"
+alembic upgrade head
+$env:TEST_DATABASE_URL = "postgresql+psycopg://expenses:devpassword@127.0.0.1:5432/expenses_test"
+pytest
+```
+
+Coverage:
+
+```powershell
+pytest --cov=expense_categorizer --cov-report=term-missing
+```
 
 ## Regression tests
 

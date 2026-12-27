@@ -1,0 +1,90 @@
+# CI: tests with coverage on every push and pull request, then a Docker smoke test.
+# No secrets exist here on purpose: the live test stays skipped and nothing calls Jev.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: expenses
+          POSTGRES_PASSWORD: devpassword
+          POSTGRES_DB: expenses_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U expenses -d expenses_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Install dependencies
+        run: pip install -r requirements.lock -r requirements-dev.txt
+      - name: Migrate the test database
+        env:
+          DATABASE_URL: postgresql+psycopg://expenses:devpassword@127.0.0.1:5432/expenses_test
+        run: alembic upgrade head
+      - name: Run tests with coverage
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://expenses:devpassword@127.0.0.1:5432/expenses_test
+        run: |
+          set -o pipefail
+          pytest -rs --cov=expense_categorizer --cov-report=term-missing --cov-fail-under=95 2>&1 | tee pytest.log
+      - name: Fail if database tests were skipped
+        run: |
+          if grep -q "SKIPPED.*test_db" pytest.log; then
+            echo "::error::Database tests were skipped. TEST_DATABASE_URL was probably missing."
+            exit 1
+          fi
+          echo "Database tests ran (none skipped)."
+          grep -E "passed|TOTAL" pytest.log
+
+  docker-smoke:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start the stack
+        run: docker compose up -d --build
+      - name: Wait for a healthy API (bounded: 30 tries, 10s apart)
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then
+              echo ""
+              break
+            fi
+            sleep 10
+          done
+          curl -fsS http://127.0.0.1:8000/health
+      - name: Assert fake mode
+        run: >
+          python -c "import json,urllib.request;
+          d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/health'));
+          assert d['mode']=='fake', d; print('health OK:', d)"
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

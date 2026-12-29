@@ -10,6 +10,11 @@ class CategorizerError(RuntimeError):
     """The model could not produce an answer. The message must be safe to show to API users."""
 
 
+class BudgetExhausted(CategorizerError):
+    """No budget left (or no database to check). The demo fallback will catch
+    this; until then it maps to 503 like any other model failure."""
+
+
 class Categorizer(Protocol):
     source: str
 

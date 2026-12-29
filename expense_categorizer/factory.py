@@ -1,7 +1,7 @@
 """Builds the right categorizer and service from Settings (the only place that knows the options)."""
 from __future__ import annotations
 
-from .categorizer import Categorizer, FakeCategorizer, JevCategorizer
+from .categorizer import BudgetedCategorizer, Categorizer, FakeCategorizer, JevCategorizer
 from .config import Settings
 from .definitions import get_definitions
 from .repository import ExpenseRepository, InMemoryExpenseRepository
@@ -19,8 +19,17 @@ def build_categorizer(settings: Settings) -> Categorizer:
 
 
 def build_service(settings: Settings, categorizer: Categorizer | None = None) -> CategorizationService:
+    cat = categorizer or build_categorizer(settings)
+    if isinstance(cat, JevCategorizer):
+        # Only the paid model spends budget. No database = no spending (fail closed).
+        factory = None
+        if settings.database_url:
+            from .db.session import make_session_factory  # DB libraries stay optional
+
+            factory = make_session_factory(settings.database_url)
+        cat = BudgetedCategorizer(cat, factory, settings.live_total_cap, settings.live_daily_cap)
     return CategorizationService(
-        categorizer or build_categorizer(settings),
+        cat,
         threshold=settings.confidence_threshold,
         max_note_length=settings.max_note_length,
     )

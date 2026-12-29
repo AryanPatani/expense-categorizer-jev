@@ -1,11 +1,11 @@
 """Database tables. Constraints live in the database too, so bad data is rejected even if the code is wrong."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import (BigInteger, CheckConstraint, DateTime, Float, ForeignKey, Identity, Index,
-                        Numeric, Text, case, func)
+from sqlalchemy import (BigInteger, CheckConstraint, Date, DateTime, Float, ForeignKey, Identity, Index,
+                        Integer, Numeric, Text, case, func)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -40,6 +40,22 @@ class ExpenseRow(Base):
         CheckConstraint("status IN ('auto', 'needs_review')", name="ck_expenses_status"),
         Index("ix_expenses_created_at", "created_at"),
         Index("ix_expenses_status", "status"),
+    )
+
+
+class LiveBudgetRow(Base):
+    """One row (id = 1) counting spent live calls: all-time plus the current UTC day."""
+    __tablename__ = "live_budget"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    total_used: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    day: Mapped[date | None] = mapped_column(Date)
+    day_used: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_live_budget_single_row"),
     )
 
 

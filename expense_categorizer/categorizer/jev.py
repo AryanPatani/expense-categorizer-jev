@@ -23,9 +23,11 @@ class JevCategorizer:
         if self._client is None:
             if not os.getenv("TYPESAFE_API_KEY"):
                 raise CategorizerError("TYPESAFE_API_KEY is not set, so live model calls are unavailable.")
-            from typesafe_sdk import TypeSafeClient  # imported here so importing the package needs no SDK
+            # Imported here so importing the package needs no SDK.
+            from typesafe_sdk import RetryPolicy, TypeSafeClient
 
-            self._client = TypeSafeClient(model=self._model)
+            # No retries: one budget reservation must equal at most one request.
+            self._client = TypeSafeClient(model=self._model, retry=RetryPolicy(max_retries=0))
         return self._client
 
     def categorize(self, note: str, amount: int | float | None = None) -> ModelOutput:

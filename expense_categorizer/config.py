@@ -22,6 +22,8 @@ class Settings:
     max_batch_rows: int = 200
     max_upload_bytes: int = 1_000_000
     database_url: str | None = None   # unset = in-memory store (data lost on restart)
+    live_total_cap: int = 24000       # hard cap on live calls, all time
+    live_daily_cap: int = 2400        # hard cap on live calls per UTC day
 
     def __post_init__(self) -> None:
         if self.categorizer_mode not in VALID_MODES:
@@ -32,6 +34,8 @@ class Settings:
             raise ValueError("CONFIDENCE_THRESHOLD must be between 0 and 1")
         if self.max_note_length < 1 or self.max_batch_rows < 1 or self.max_upload_bytes < 1:
             raise ValueError("size limits must be positive")
+        if self.live_total_cap < 1 or self.live_daily_cap < 1:
+            raise ValueError("live caps must be positive")
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -46,4 +50,6 @@ class Settings:
             max_batch_rows=int(os.getenv("MAX_BATCH_ROWS", d.max_batch_rows)),
             max_upload_bytes=int(os.getenv("MAX_UPLOAD_BYTES", d.max_upload_bytes)),
             database_url=(os.getenv("DATABASE_URL") or "").strip() or None,
+            live_total_cap=int(os.getenv("LIVE_TOTAL_CAP", d.live_total_cap)),
+            live_daily_cap=int(os.getenv("LIVE_DAILY_CAP", d.live_daily_cap)),
         )

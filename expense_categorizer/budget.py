@@ -9,24 +9,27 @@ from sqlalchemy.exc import SQLAlchemyError
 # One statement: spend from both counters, reset the day count on a new UTC day,
 # enforce both caps. Concurrent requests serialize on the single row, and each
 # re-checks the WHERE clause against the newest version, so the caps hold.
-# No refunds: a failed call may still have been billed.
+# A stale :today (midnight race, clock skew) never moves the day backwards,
+# so it can never reset a full day. No refunds: a failed call may still have
+# been billed.
 _RESERVE = text("""
 UPDATE live_budget
 SET total_used = total_used + 1,
-    day = :today,
-    day_used = CASE WHEN day IS NOT DISTINCT FROM :today THEN day_used + 1 ELSE 1 END,
+    day = GREATEST(day, :today),
+    day_used = CASE WHEN day >= :today THEN day_used + 1 ELSE 1 END,
     updated_at = now()
 WHERE id = 1
   AND total_used < :total_cap
-  AND (day IS DISTINCT FROM :today OR day_used < :daily_cap)
+  AND (day IS NULL OR day < :today OR day_used < :daily_cap)
 RETURNING total_used
 """)
 
 
-def reserve(session_factory, total_cap: int, daily_cap: int) -> bool:
+def reserve(session_factory, total_cap: int, daily_cap: int, today=None) -> bool:
     """Spend one budgeted call. True = reserved; False = cap hit, or the
-    database is missing or erroring (fail closed)."""
-    today = datetime.now(timezone.utc).date()
+    database is missing or erroring (fail closed). `today` defaults to the
+    current UTC date; tests pass an explicit date to simulate skew."""
+    today = today or datetime.now(timezone.utc).date()
     try:
         with session_factory.begin() as session:
             row = session.execute(

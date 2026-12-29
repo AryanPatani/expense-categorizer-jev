@@ -49,6 +49,14 @@ def test_reserve_new_day(session_factory, db_session):
     assert _read(session_factory) == (101, datetime.now(UTC).date(), 1)
 
 
+def test_stale_date_cannot_reset_a_full_day(session_factory, db_session):
+    today = datetime.now(UTC).date()
+    yesterday = today - timedelta(days=1)
+    _reset(session_factory, total_used=0, day=today, day_used=2400)
+    assert reserve(session_factory, 24000, 2400, today=yesterday) is False
+    assert _read(session_factory) == (0, today, 2400)
+
+
 def test_concurrent_last_slot(session_factory, db_session):
     import threading
 

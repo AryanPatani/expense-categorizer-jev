@@ -23,6 +23,25 @@ Batch mode on the synthetic sample data: upload a CSV and get a category and con
 
 ![Batch CSV mode on synthetic sample data](demo/demo3.png)
 
+## Offline demo (replay, not live accuracy)
+
+The public demo replays frozen answers from `recordings/synthetic_v2.json`
+(87 synthetic notes). It needs no API key, no network, and no database, and it
+stores nothing. It shows how the app behaves; it is NOT a measure of the live
+model's accuracy.
+
+Streamlit UI:
+
+```powershell
+$env:APP_DEMO = "1"
+streamlit run app.py
+```
+
+API (stateless, keyless):
+
+- `POST /demo/categorize` — one note; unrecorded notes get a message plus sample notes to try.
+- `POST /demo/batch` — CSV upload, max 40 rows; unrecorded rows are reported per row.
+
 ## How it works
 
 Each transaction is sent to Jev as *state* (description and amount) with two typed questions:

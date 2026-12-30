@@ -12,7 +12,8 @@ tests/
 demo/
 __pycache__/
 *.pyc
-recordings/
+recordings/*
+!recordings/synthetic_v2.json
 docs/
 .venv/
 venv/

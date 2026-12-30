@@ -38,13 +38,11 @@ def create_expense(body: ExpenseCreate, request: Request):
     return _store_result(request, request.app.state.service.categorize(body.label, body.amount))
 
 
-@router.post("/expenses/batch", response_model=BatchResult, tags=["expenses"])
-def create_batch(request: Request, file: UploadFile = File(...)):
-    """Upload a CSV with a `description` (or `label`) column and an optional `amount` column.
-    Any `true_category` column is ignored and never sent to the model."""
-    settings = request.app.state.settings
-    service = request.app.state.service
+def read_upload_rows(settings, file: UploadFile, max_rows: int):
+    """Read and validate a CSV upload; returns (label_col, amount_col, rows).
 
+    Shared by /expenses/batch and /demo/batch so both enforce identical CSV
+    rules; only the row limit differs. Raises the same 422/413 errors for both."""
     raw = file.file.read(settings.max_upload_bytes + 1)
     if len(raw) > settings.max_upload_bytes:
         raise HTTPException(413, f"File is too large (maximum {settings.max_upload_bytes} bytes).")
@@ -63,8 +61,19 @@ def create_batch(request: Request, file: UploadFile = File(...)):
         raise HTTPException(422, "CSV needs a 'description' (or 'label') column.")
 
     rows = list(reader)
-    if len(rows) > settings.max_batch_rows:
-        raise HTTPException(413, f"Too many rows ({len(rows)}); maximum is {settings.max_batch_rows}.")
+    if len(rows) > max_rows:
+        raise HTTPException(413, f"Too many rows ({len(rows)}); maximum is {max_rows}.")
+    return label_col, amount_col, rows
+
+
+@router.post("/expenses/batch", response_model=BatchResult, tags=["expenses"])
+def create_batch(request: Request, file: UploadFile = File(...)):
+    """Upload a CSV with a `description` (or `label`) column and an optional `amount` column.
+    Any `true_category` column is ignored and never sent to the model."""
+    settings = request.app.state.settings
+    service = request.app.state.service
+
+    label_col, amount_col, rows = read_upload_rows(settings, file, settings.max_batch_rows)
 
     # Phase 1: categorize everything. If the model fails, nothing has been stored yet.
     categorized, rejected = [], []

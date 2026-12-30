@@ -10,9 +10,11 @@ WORKDIR /app
 COPY requirements.lock .
 RUN pip install --no-cache-dir -r requirements.lock
 
-# Application code only: the package, migrations, config, and entrypoint.
+# Application code only: the package, migrations, config, entrypoint,
+# and the one synthetic recording the keyless demo serves.
 COPY expense_categorizer/ expense_categorizer/
 COPY migrations/ migrations/
+COPY recordings/synthetic_v2.json recordings/synthetic_v2.json
 COPY alembic.ini .
 COPY docker-entrypoint.sh .
 

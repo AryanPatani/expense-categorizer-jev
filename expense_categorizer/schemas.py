@@ -79,6 +79,38 @@ class BatchResult(BaseModel):
     rejected: list[RejectedRow]
 
 
+class DemoSample(BaseModel):
+    note: str
+    amount: float | None = None
+
+
+class DemoResult(BaseModel):
+    """Stateless demo answer. A recorded hit fills the answer half; an
+    unrecorded note fills message + samples and leaves answers None."""
+    label: str
+    amount: float | None = None
+    predicted_category: str | None = None
+    confidence: float | None = None
+    probabilities: dict[str, float] | None = None
+    status: Status | None = None
+    message: str | None = None
+    samples: list[DemoSample] | None = None
+    mode: Literal["demo"] = "demo"
+
+
+class DemoBatchSummary(BaseModel):
+    total_rows: int
+    answered: int
+    unrecorded: int
+    rejected: int
+
+
+class DemoBatchResult(BaseModel):
+    summary: DemoBatchSummary
+    results: list[DemoResult]
+    rejected: list[RejectedRow]
+
+
 class MonthlyTotal(BaseModel):
     month: date
     category: str          # "needs_review" holds spend that is not categorized yet

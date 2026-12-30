@@ -24,6 +24,7 @@ class Settings:
     database_url: str | None = None   # unset = in-memory store (data lost on restart)
     live_total_cap: int = 24000       # hard cap on live calls, all time
     live_daily_cap: int = 2400        # hard cap on live calls per UTC day
+    demo_recording: str = "recordings/synthetic_v2.json"  # frozen synthetic answers for demo mode
 
     def __post_init__(self) -> None:
         if self.categorizer_mode not in VALID_MODES:
@@ -52,4 +53,5 @@ class Settings:
             database_url=(os.getenv("DATABASE_URL") or "").strip() or None,
             live_total_cap=int(os.getenv("LIVE_TOTAL_CAP", d.live_total_cap)),
             live_daily_cap=int(os.getenv("LIVE_DAILY_CAP", d.live_daily_cap)),
+            demo_recording=os.getenv("DEMO_RECORDING", d.demo_recording),
         )

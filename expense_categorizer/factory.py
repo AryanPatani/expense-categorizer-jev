@@ -1,7 +1,8 @@
 """Builds the right categorizer and service from Settings (the only place that knows the options)."""
 from __future__ import annotations
 
-from .categorizer import BudgetedCategorizer, Categorizer, FakeCategorizer, JevCategorizer
+from .categorizer import (BudgetedCategorizer, Categorizer, FakeCategorizer, JevCategorizer,
+                           RecordedCategorizer)
 from .config import Settings
 from .definitions import get_definitions
 from .repository import ExpenseRepository, InMemoryExpenseRepository
@@ -30,6 +31,15 @@ def build_service(settings: Settings, categorizer: Categorizer | None = None) ->
         cat = BudgetedCategorizer(cat, factory, settings.live_total_cap, settings.live_daily_cap)
     return CategorizationService(
         cat,
+        threshold=settings.confidence_threshold,
+        max_note_length=settings.max_note_length,
+    )
+
+
+def build_demo_service(settings: Settings) -> CategorizationService:
+    """Free, offline demo: frozen synthetic answers only. No network, no key, no budget."""
+    return CategorizationService(
+        RecordedCategorizer(settings.demo_recording, settings.max_note_length),
         threshold=settings.confidence_threshold,
         max_note_length=settings.max_note_length,
     )

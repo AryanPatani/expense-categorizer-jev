@@ -152,6 +152,10 @@ Trade-offs: A never lies and teaches the visitor, at the cost of no answer
 for new notes. B always answers but its guesses can look authoritative and
 embarrass the project. C is honest but feels broken to click.
 
+Plumbing (A3): the public demo lives at `/demo/*` (stateless, keyless). The
+stored categorize endpoints (`POST /expenses`, `POST /expenses/batch`) will
+require the API key once auth lands (401 without it). Demo batch max 40 rows.
+
 Q: Why not let demo call the live model for unknown notes? A: That is an open
 wallet. Demo must be provably free under every input.
 Q: Why show sample notes instead of just an error? A: Visitors arrive curious,

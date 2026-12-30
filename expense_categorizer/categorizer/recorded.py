@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ..preprocessing import clean_amount, clean_note
 from ..schemas import ModelOutput
-from .base import CategorizerError
+from .base import UnrecordedNote
 
 
 class RecordedCategorizer:
@@ -38,7 +38,7 @@ class RecordedCategorizer:
         try:
             item = self._index[key]
         except KeyError:
-            raise CategorizerError(f"This note was not recorded: {cleaned[:60]!r}.") from None
+            raise UnrecordedNote(f"This note was not recorded: {cleaned[:60]!r}.") from None
         return ModelOutput(
             category=item["category"],
             confidence=item["confidence"],
@@ -48,6 +48,10 @@ class RecordedCategorizer:
             input_tokens=item.get("input_tokens"),
             output_tokens=item.get("output_tokens"),
         )
+
+    def samples(self, n: int = 10) -> list[dict]:
+        """First n recorded notes as {"note", "amount"} dicts, for demo suggestions."""
+        return [{"note": item["note"], "amount": item["amount"]} for item in self.recording["items"][:max(n, 0)]]
 
     def describe(self) -> str:
         doc = self.recording

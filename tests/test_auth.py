@@ -15,8 +15,10 @@ DENIED = {"detail": "Invalid or missing API key."}
 
 
 def _app(api_key=KEY):
+    # High lockout ceiling: the 8-request sweep below must see pure 401s.
+    # The lockout itself is covered in test_ratelimit.py with small limits.
     return create_app(
-        settings=Settings(api_key=api_key),
+        settings=Settings(api_key=api_key, rate_authfail_per_min=100),
         categorizer=FakeCategorizer(),
         repo=InMemoryExpenseRepository(),
     )

@@ -5,14 +5,15 @@ notes get answers; anything else gets HTTP 200 with a message and samples.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, File, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 
 from ..categorizer.base import UnrecordedNote
 from ..preprocessing import InvalidInput
 from ..schemas import DemoBatchResult, DemoBatchSummary, DemoResult, ExpenseCreate, RejectedRow
+from .limits import require_demo_limit
 from .routes import read_upload_rows
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_demo_limit)])
 
 DEMO_BATCH_MAX_ROWS = 40
 UNRECORDED_MESSAGE = (

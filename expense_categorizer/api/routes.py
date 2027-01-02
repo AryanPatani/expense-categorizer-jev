@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 
 from ..preprocessing import InvalidInput
 from .auth import require_api_key
+from .limits import require_expenses_limit
 from ..schemas import (BatchResult, BatchSummary, Category, Expense, ExpenseCorrection, ExpenseCreate,
                        ExpenseList, RejectedRow, Status)
 
@@ -35,7 +36,8 @@ def health(request: Request):
     }
 
 
-@expenses_router.post("/expenses", response_model=Expense, status_code=201, tags=["expenses"])
+@expenses_router.post("/expenses", response_model=Expense, status_code=201, tags=["expenses"],
+                            dependencies=[Depends(require_expenses_limit)])
 def create_expense(body: ExpenseCreate, request: Request):
     """Add one expense; it is categorized immediately and routed to auto or needs_review."""
     return _store_result(request, request.app.state.service.categorize(body.label, body.amount))
@@ -69,7 +71,8 @@ def read_upload_rows(settings, file: UploadFile, max_rows: int):
     return label_col, amount_col, rows
 
 
-@expenses_router.post("/expenses/batch", response_model=BatchResult, tags=["expenses"])
+@expenses_router.post("/expenses/batch", response_model=BatchResult, tags=["expenses"],
+                            dependencies=[Depends(require_expenses_limit)])
 def create_batch(request: Request, file: UploadFile = File(...)):
     """Upload a CSV with a `description` (or `label`) column and an optional `amount` column.
     Any `true_category` column is ignored and never sent to the model."""
@@ -77,6 +80,11 @@ def create_batch(request: Request, file: UploadFile = File(...)):
     service = request.app.state.service
 
     label_col, amount_col, rows = read_upload_rows(settings, file, settings.max_batch_rows)
+
+    # Live batches are capped small, before a single reservation is spent.
+    if settings.categorizer_mode == "jev" and len(rows) > settings.live_batch_max_rows:
+        raise HTTPException(
+            413, f"Live mode allows at most {settings.live_batch_max_rows} rows per batch.")
 
     # Phase 1: categorize everything. If the model fails, nothing has been stored yet.
     categorized, rejected = [], []

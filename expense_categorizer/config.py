@@ -26,6 +26,11 @@ class Settings:
     live_daily_cap: int = 2400        # hard cap on live calls per UTC day
     demo_recording: str = "recordings/synthetic_v2.json"  # frozen synthetic answers for demo mode
     api_key: str | None = None  # X-API-Key for stored endpoints; unset = deny all (fail closed)
+    rate_demo_per_min: int = 60       # demo requests per minute per IP
+    rate_key_per_min: int = 10        # stored POSTs per minute per API key
+    rate_ip_backstop_per_min: int = 60  # stored POSTs per minute per IP (backstop)
+    rate_authfail_per_min: int = 5    # failed auths per minute per IP before 429
+    live_batch_max_rows: int = 10     # rows per batch in jev mode (demo stays at 40)
 
     def __post_init__(self) -> None:
         if self.categorizer_mode not in VALID_MODES:
@@ -36,6 +41,10 @@ class Settings:
             raise ValueError("CONFIDENCE_THRESHOLD must be between 0 and 1")
         if self.max_note_length < 1 or self.max_batch_rows < 1 or self.max_upload_bytes < 1:
             raise ValueError("size limits must be positive")
+        if (self.rate_demo_per_min < 1 or self.rate_key_per_min < 1
+                or self.rate_ip_backstop_per_min < 1 or self.rate_authfail_per_min < 1
+                or self.live_batch_max_rows < 1):
+            raise ValueError("rate limits must be positive")
         if self.live_total_cap < 1 or self.live_daily_cap < 1:
             raise ValueError("live caps must be positive")
 
@@ -56,4 +65,9 @@ class Settings:
             live_daily_cap=int(os.getenv("LIVE_DAILY_CAP", d.live_daily_cap)),
             demo_recording=os.getenv("DEMO_RECORDING", d.demo_recording),
             api_key=(os.getenv("API_KEY") or "").strip() or None,
+            rate_demo_per_min=int(os.getenv("RATE_DEMO_PER_MIN", d.rate_demo_per_min)),
+            rate_key_per_min=int(os.getenv("RATE_KEY_PER_MIN", d.rate_key_per_min)),
+            rate_ip_backstop_per_min=int(os.getenv("RATE_IP_BACKSTOP_PER_MIN", d.rate_ip_backstop_per_min)),
+            rate_authfail_per_min=int(os.getenv("RATE_AUTHFAIL_PER_MIN", d.rate_authfail_per_min)),
+            live_batch_max_rows=int(os.getenv("LIVE_BATCH_MAX_ROWS", d.live_batch_max_rows)),
         )

@@ -194,6 +194,13 @@ global limits as the real guard. Check in the hosting docs: how the client IP
 is passed, whether the platform strips spoofed headers, and which header (if
 any) is safe.
 
+Implementation notes (A5): the limiter is in-memory (`ratelimit.py`), so
+limits reset on restart and are per instance, not shared. It keys on
+`request.client.host` and never trusts `X-Forwarded-For` yet, which means
+behind a proxy that does not set distinct client addresses, all users may
+share one IP and one allowance. Failed auth locks the IP (429) after
+`rate_authfail_per_min` failures until the window passes.
+
 Q: Why different limits for demo and live? A: Demo costs nothing, so it can be
 generous. Live costs money per call, so its limits are part of the wallet.
 Q: Why not trust `X-Forwarded-For` blindly? A: It is client ink on the

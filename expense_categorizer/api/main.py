@@ -8,6 +8,7 @@ from .. import __version__
 from ..categorizer import Categorizer, CategorizerError
 from ..config import Settings
 from ..factory import build_demo_service, build_repository, build_service
+from ..ratelimit import RateLimiter
 from ..preprocessing import InvalidInput
 from ..repository import ExpenseRepository
 from .demo import router as demo_router
@@ -19,6 +20,7 @@ def create_app(
     settings: Settings | None = None,
     categorizer: Categorizer | None = None,
     repo: ExpenseRepository | None = None,
+    clock=None,
 ) -> FastAPI:
     """Everything is injectable, so tests can pass a fake model and a fresh store."""
     settings = settings or Settings.from_env()
@@ -28,6 +30,7 @@ def create_app(
     app.state.repo = repo or build_repository(settings)
     app.state.session_factory = getattr(app.state.repo, "session_factory", None)  # None = no database
     app.state.demo = build_demo_service(settings)  # frozen answers; needs only the recording file
+    app.state.limiter = RateLimiter(clock) if clock else RateLimiter()
     app.include_router(router)
     app.include_router(expenses_router)
     app.include_router(reports_router)

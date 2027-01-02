@@ -7,7 +7,9 @@ import io
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 
-from ..preprocessing import InvalidInput
+from ..budget import reserve_many
+from ..categorizer.budgeted import BUDGET_SPENT_MESSAGE, prepaid_calls
+from ..preprocessing import InvalidInput, clean_amount, clean_note
 from .auth import require_api_key
 from .limits import require_expenses_limit
 from ..schemas import (BatchResult, BatchSummary, Category, Expense, ExpenseCorrection, ExpenseCreate,
@@ -71,8 +73,42 @@ def read_upload_rows(settings, file: UploadFile, max_rows: int):
     return label_col, amount_col, rows
 
 
+def _finish_batch(request, categorized, rejected, total_rows):
+    created = [_store_result(request, c) for c in categorized]
+    summary = BatchSummary(
+        total_rows=total_rows, created=len(created),
+        auto=sum(e.status == "auto" for e in created),
+        needs_review=sum(e.status == "needs_review" for e in created),
+        rejected=len(rejected),
+    )
+    return BatchResult(summary=summary, created=created, rejected=rejected)
+
+
+def _create_live_batch(request, settings, service, label_col, amount_col, rows):
+    """Live batches: validate every row, reserve all valid rows in ONE atomic
+    UPDATE, then categorize. Short on budget: 503 with zero calls and zero spend."""
+    valid, rejected = [], []
+    for line_no, row in enumerate(rows, start=2):  # line 1 is the header
+        try:
+            amount_text = (row.get(amount_col) or "").strip() if amount_col else ""
+            amount = float(amount_text) if amount_text else None
+            note = clean_note(row.get(label_col), settings.max_note_length)
+            valid.append((note, clean_amount(amount)))
+        except (InvalidInput, ValueError) as exc:
+            rejected.append(RejectedRow(row=line_no, reason=str(exc)))
+    # Same factory the per-call path reserves from, so both always agree.
+    # (The repo's factory can be absent while a database URL is configured.)
+    factory = getattr(service.categorizer, "session_factory", None)
+    if valid and (factory is None or not reserve_many(
+            factory, len(valid), settings.live_total_cap, settings.live_daily_cap)):
+        raise HTTPException(503, BUDGET_SPENT_MESSAGE)
+    with prepaid_calls(len(valid)):
+        categorized = [service.categorize(note, amt) for note, amt in valid]
+    return _finish_batch(request, categorized, rejected, len(rows))
+
+
 @expenses_router.post("/expenses/batch", response_model=BatchResult, tags=["expenses"],
-                            dependencies=[Depends(require_expenses_limit)])
+                      dependencies=[Depends(require_expenses_limit)])
 def create_batch(request: Request, file: UploadFile = File(...)):
     """Upload a CSV with a `description` (or `label`) column and an optional `amount` column.
     Any `true_category` column is ignored and never sent to the model."""
@@ -86,6 +122,9 @@ def create_batch(request: Request, file: UploadFile = File(...)):
         raise HTTPException(
             413, f"Live mode allows at most {settings.live_batch_max_rows} rows per batch.")
 
+    if settings.categorizer_mode == "jev":
+        return _create_live_batch(request, settings, service, label_col, amount_col, rows)
+
     # Phase 1: categorize everything. If the model fails, nothing has been stored yet.
     categorized, rejected = [], []
     for line_no, row in enumerate(rows, start=2):  # line 1 is the header
@@ -97,14 +136,7 @@ def create_batch(request: Request, file: UploadFile = File(...)):
             rejected.append(RejectedRow(row=line_no, reason=str(exc)))
 
     # Phase 2: store.
-    created = [_store_result(request, c) for c in categorized]
-    summary = BatchSummary(
-        total_rows=len(rows), created=len(created),
-        auto=sum(e.status == "auto" for e in created),
-        needs_review=sum(e.status == "needs_review" for e in created),
-        rejected=len(rejected),
-    )
-    return BatchResult(summary=summary, created=created, rejected=rejected)
+    return _finish_batch(request, categorized, rejected, len(rows))
 
 
 @expenses_router.get("/expenses", response_model=ExpenseList, tags=["expenses"])

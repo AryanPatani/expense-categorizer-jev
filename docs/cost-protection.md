@@ -315,12 +315,19 @@ alarm clock before trusting it.
    28 Oct 2026). Balance, auto-recharge, deployment key, usage alerts: NOT
    CONFIRMED. These block deployment and live calls, not offline building.
 
-## 13. Known issue: batch half-spend (fix before deployment)
+## 13. Batch half-spend (FIXED in A6)
 
-When a batch crosses the cap mid-file, rows before the cap are called and
-billed, then the 503 discards everything, including those paid answers. Fix
-before deployment: pre-reserve N slots for N valid rows (or return partial
-results per row). Locked in by `test_batch_half_spend`, which asserts the
-current behaviour (503, zero rows stored, consumed slots stay consumed)
-until the fix lands.
+`POST /expenses/batch` in jev mode now validates every row first, then
+reserves all valid rows in ONE atomic `UPDATE` (`reserve_many`). Short on
+budget: 503 with zero calls, zero slots used, nothing stored. Invalid rows
+use no budget and are still reported. Prepaid rows skip per-call reservation
+via a request-scoped, thread-local prepaid counter; a mid-batch model failure
+keeps the reservation (no refunds). Locked in by `test_batch_all_or_nothing`
+plus the exact-fit, one-short, daily-cap, invalid-rows, and concurrent-batch
+tests.
+
+Still half-spends: the `app.py` CSV upload. Each row reserves on its own, so
+a denial stops the file with earlier billed rows shown. It is UI-only and
+user-driven (and never stores anything), so the fix is deferred; if it ever
+matters, the fix is the same reserve-first pattern.
 

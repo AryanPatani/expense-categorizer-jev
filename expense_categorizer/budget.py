@@ -38,3 +38,32 @@ def reserve(session_factory, total_cap: int, daily_cap: int, today=None) -> bool
             return row is not None
     except SQLAlchemyError:
         return False
+
+
+# Same rules as _RESERVE, for n slots at once: all-or-nothing in one statement.
+_RESERVE_MANY = text("""
+UPDATE live_budget
+SET total_used = total_used + :n,
+    day = GREATEST(day, :today),
+    day_used = CASE WHEN day >= :today THEN day_used + :n ELSE :n END,
+    updated_at = now()
+WHERE id = 1
+  AND total_used + :n <= :total_cap
+  AND (day IS NULL OR day < :today OR day_used + :n <= :daily_cap)
+RETURNING total_used
+""")
+
+
+def reserve_many(session_factory, n: int, total_cap: int, daily_cap: int, today=None) -> bool:
+    """Spend n budgeted calls atomically. True = all reserved; False = not
+    enough room left (nothing spent), or the database is missing or erroring."""
+    today = today or datetime.now(timezone.utc).date()
+    try:
+        with session_factory.begin() as session:
+            row = session.execute(
+                _RESERVE_MANY,
+                {"n": n, "today": today, "total_cap": total_cap, "daily_cap": daily_cap},
+            ).first()
+            return row is not None
+    except SQLAlchemyError:
+        return False

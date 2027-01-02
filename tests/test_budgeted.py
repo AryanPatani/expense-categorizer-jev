@@ -153,13 +153,99 @@ def test_api_single_allowed_then_denied(session_factory, db_session, test_db_url
     assert stub.calls == 1  # the denied call never reached the model
 
 
-def test_batch_half_spend(session_factory, db_session, test_db_url):
+def test_batch_all_or_nothing(session_factory, db_session, test_db_url):
+    """Renamed from test_batch_half_spend: the bug is fixed. 3 rows against
+    2 slots: 503, zero calls, zero spend, nothing stored."""
     today = datetime.now(UTC).date()
     _reset(session_factory, total_used=0, day=today, day_used=0)
     client, stub = _live_client(test_db_url, total_cap=2, daily_cap=2)
     csv_text = "description,amount\nuber trip,320\nola ride,100\nmetro card,500\n"
     resp = client.post("/expenses/batch", files={"file": ("batch.csv", csv_text, "text/csv")})
     assert resp.status_code == 503
-    assert stub.calls == 2  # first two rows billed, third denied
+    assert stub.calls == 0
+    assert _read(session_factory) == (0, today, 0)
+    assert client.get("/expenses").json()["total"] == 0
+
+
+def test_batch_exact_fit(session_factory, db_session, test_db_url):
+    today = datetime.now(UTC).date()
+    _reset(session_factory, total_used=0, day=today, day_used=0)
+    client, stub = _live_client(test_db_url, total_cap=3, daily_cap=3)
+    csv_text = "description,amount\nuber trip,320\nola ride,100\nmetro card,500\n"
+    resp = client.post("/expenses/batch", files={"file": ("batch.csv", csv_text, "text/csv")})
+    assert resp.status_code == 200
+    assert resp.json()["summary"]["created"] == 3
+    assert stub.calls == 3  # prepaid rows call exactly once each, never re-reserved
+    assert _read(session_factory) == (3, today, 3)
+
+
+def test_batch_one_slot_short(session_factory, db_session, test_db_url):
+    today = datetime.now(UTC).date()
+    _reset(session_factory, total_used=3, day=today, day_used=3)
+    client, stub = _live_client(test_db_url, total_cap=5, daily_cap=5)
+    csv_text = "description,amount\nuber trip,320\nola ride,100\nmetro card,500\n"
+    resp = client.post("/expenses/batch", files={"file": ("batch.csv", csv_text, "text/csv")})
+    assert resp.status_code == 503  # needs 3, has 2
+    assert stub.calls == 0
+    assert _read(session_factory) == (3, today, 3)
+
+
+def test_batch_daily_cap(session_factory, db_session, test_db_url):
+    today = datetime.now(UTC).date()
+    _reset(session_factory, total_used=0, day=today, day_used=2399)
+    client, stub = _live_client(test_db_url)
+    csv_text = "description,amount\nuber trip,320\nola ride,100\n"
+    resp = client.post("/expenses/batch", files={"file": ("batch.csv", csv_text, "text/csv")})
+    assert resp.status_code == 503  # total cap is fine; the day has 1 slot left
+    assert stub.calls == 0
+    assert _read(session_factory) == (0, today, 2399)
+    resp = client.post("/expenses/batch",
+                       files={"file": ("one.csv", "description,amount\nuber trip,320\n", "text/csv")})
+    assert resp.status_code == 200  # the single remaining slot works
+    assert _read(session_factory) == (1, today, 2400)
+
+
+def test_batch_invalid_rows_not_counted(session_factory, db_session, test_db_url):
+    today = datetime.now(UTC).date()
+    _reset(session_factory, total_used=0, day=today, day_used=0)
+    client, stub = _live_client(test_db_url, total_cap=2, daily_cap=2)
+    csv_text = ("description,amount\n"
+                "uber trip,320\n"
+                "ola ride,100\n"
+                ",10\n"
+                "mystery x,abc\n")
+    resp = client.post("/expenses/batch", files={"file": ("batch.csv", csv_text, "text/csv")})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["summary"] == {"total_rows": 4, "created": 2, "auto": 2, "needs_review": 0, "rejected": 2}
+    assert stub.calls == 2  # invalid rows use no budget
     assert _read(session_factory) == (2, today, 2)
-    assert client.get("/expenses").json()["total"] == 0  # ...and nothing stored
+
+
+def test_concurrent_batches_cannot_both_fit(session_factory, db_session, test_db_url):
+    import threading
+
+    today = datetime.now(UTC).date()
+    _reset(session_factory, total_used=0, day=today, day_used=0)
+    jev, stub = _jev_with_stub()
+    settings = Settings(categorizer_mode="jev", database_url=test_db_url,
+                        live_total_cap=2, live_daily_cap=2, api_key="test-key-123")
+    app = create_app(settings=settings, categorizer=jev, repo=InMemoryExpenseRepository())
+    csv_text = "description,amount\nuber trip,320\nola ride,100\n"
+    statuses = []
+
+    def worker():
+        client = TestClient(app, headers={"X-API-Key": "test-key-123"})
+        statuses.append(client.post(
+            "/expenses/batch", files={"file": ("b.csv", csv_text, "text/csv")}).status_code)
+
+    threads = [threading.Thread(target=worker) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(statuses) == [200, 503]  # exactly one winner
+    assert stub.calls == 2
+    assert _read(session_factory) == (2, today, 2)
+    check = TestClient(app, headers={"X-API-Key": "test-key-123"})
+    assert check.get("/expenses").json()["total"] == 2

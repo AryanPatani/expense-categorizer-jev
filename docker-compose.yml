@@ -27,6 +27,8 @@ services:
       DATABASE_URL: postgresql+psycopg://expenses:devpassword@db:5432/expenses
       # Fake by default so no credits are ever spent by accident. No key lives here.
       CATEGORIZER_MODE: fake
+      # Passthrough only; empty default = stored endpoints deny (fail closed).
+      API_KEY: ${API_KEY:-}
 
 volumes:
   pgdata:

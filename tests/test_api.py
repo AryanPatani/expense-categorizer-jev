@@ -3,6 +3,8 @@
 Settings(...) is built directly, so these tests never read your real .env and
 never see your terminal's DATABASE_URL. No Jev calls, no database needed.
 """
+from dataclasses import replace
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -13,23 +15,26 @@ from expense_categorizer.config import Settings
 from expense_categorizer.repository import InMemoryExpenseRepository
 
 
+TEST_KEY = "test-key-123"  # dummy key, not a secret; proves the plumbing compares values
+
+
 @pytest.fixture
 def client():
     app = create_app(
-        settings=Settings(),
+        settings=Settings(api_key=TEST_KEY),
         categorizer=FakeCategorizer(),
         repo=InMemoryExpenseRepository(),
     )
-    return TestClient(app)
+    return TestClient(app, headers={"X-API-Key": TEST_KEY})
 
 
 def _client_with(settings):
     app = create_app(
-        settings=settings,
+        settings=replace(settings, api_key=TEST_KEY),
         categorizer=FakeCategorizer(),
         repo=InMemoryExpenseRepository(),
     )
-    return TestClient(app)
+    return TestClient(app, headers={"X-API-Key": TEST_KEY})
 
 
 def test_create_returns_201_with_cleaned_label(client):
@@ -181,11 +186,11 @@ class FailingCategorizer:
 
 def test_model_failure_is_503_with_safe_message():
     app = create_app(
-        settings=Settings(),
+        settings=Settings(api_key=TEST_KEY),
         categorizer=FailingCategorizer(),
         repo=InMemoryExpenseRepository(),
     )
-    resp = TestClient(app).post("/expenses", json={"label": "uber trip"})
+    resp = TestClient(app, headers={"X-API-Key": TEST_KEY}).post("/expenses", json={"label": "uber trip"})
     assert resp.status_code == 503
     assert "down for maintenance" in resp.text
 

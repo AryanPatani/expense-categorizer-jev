@@ -25,6 +25,7 @@ class Settings:
     live_total_cap: int = 24000       # hard cap on live calls, all time
     live_daily_cap: int = 2400        # hard cap on live calls per UTC day
     demo_recording: str = "recordings/synthetic_v2.json"  # frozen synthetic answers for demo mode
+    api_key: str | None = None  # X-API-Key for stored endpoints; unset = deny all (fail closed)
 
     def __post_init__(self) -> None:
         if self.categorizer_mode not in VALID_MODES:
@@ -54,4 +55,5 @@ class Settings:
             live_total_cap=int(os.getenv("LIVE_TOTAL_CAP", d.live_total_cap)),
             live_daily_cap=int(os.getenv("LIVE_DAILY_CAP", d.live_daily_cap)),
             demo_recording=os.getenv("DEMO_RECORDING", d.demo_recording),
+            api_key=(os.getenv("API_KEY") or "").strip() or None,
         )

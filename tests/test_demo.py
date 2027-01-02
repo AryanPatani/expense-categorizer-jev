@@ -16,13 +16,18 @@ from expense_categorizer.repository import InMemoryExpenseRepository
 from expense_categorizer.schemas import DemoBatchResult, DemoBatchSummary, DemoResult
 
 
+TEST_KEY = "test-key-123"  # dummy key for the GET /expenses emptiness checks
+
+
 def _client(settings=None):
+    if settings is None:
+        settings = Settings(api_key=TEST_KEY)
     app = create_app(
-        settings=settings or Settings(),
+        settings=settings,
         categorizer=FakeCategorizer(),  # stored path; the demo path is built from settings
         repo=InMemoryExpenseRepository(),
     )
-    return TestClient(app)
+    return TestClient(app, headers={"X-API-Key": TEST_KEY})
 
 
 def test_samples_returns_ten_recorded_notes():

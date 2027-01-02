@@ -5,13 +5,16 @@ from __future__ import annotations
 import csv
 import io
 
-from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 
 from ..preprocessing import InvalidInput
+from .auth import require_api_key
 from ..schemas import (BatchResult, BatchSummary, Category, Expense, ExpenseCorrection, ExpenseCreate,
                        ExpenseList, RejectedRow, Status)
 
-router = APIRouter()
+router = APIRouter()  # public routes (/health)
+
+expenses_router = APIRouter(dependencies=[Depends(require_api_key)])  # /expenses* need X-API-Key
 
 
 def _store_result(request: Request, c):
@@ -32,7 +35,7 @@ def health(request: Request):
     }
 
 
-@router.post("/expenses", response_model=Expense, status_code=201, tags=["expenses"])
+@expenses_router.post("/expenses", response_model=Expense, status_code=201, tags=["expenses"])
 def create_expense(body: ExpenseCreate, request: Request):
     """Add one expense; it is categorized immediately and routed to auto or needs_review."""
     return _store_result(request, request.app.state.service.categorize(body.label, body.amount))
@@ -66,7 +69,7 @@ def read_upload_rows(settings, file: UploadFile, max_rows: int):
     return label_col, amount_col, rows
 
 
-@router.post("/expenses/batch", response_model=BatchResult, tags=["expenses"])
+@expenses_router.post("/expenses/batch", response_model=BatchResult, tags=["expenses"])
 def create_batch(request: Request, file: UploadFile = File(...)):
     """Upload a CSV with a `description` (or `label`) column and an optional `amount` column.
     Any `true_category` column is ignored and never sent to the model."""
@@ -96,7 +99,7 @@ def create_batch(request: Request, file: UploadFile = File(...)):
     return BatchResult(summary=summary, created=created, rejected=rejected)
 
 
-@router.get("/expenses", response_model=ExpenseList, tags=["expenses"])
+@expenses_router.get("/expenses", response_model=ExpenseList, tags=["expenses"])
 def list_expenses(
     request: Request,
     status: Status | None = None,
@@ -108,7 +111,7 @@ def list_expenses(
     return ExpenseList(items=items, total=total, limit=limit, offset=offset)
 
 
-@router.get("/expenses/{expense_id}", response_model=Expense, tags=["expenses"])
+@expenses_router.get("/expenses/{expense_id}", response_model=Expense, tags=["expenses"])
 def get_expense(expense_id: int, request: Request):
     expense = request.app.state.repo.get(expense_id)
     if expense is None:
@@ -116,7 +119,7 @@ def get_expense(expense_id: int, request: Request):
     return expense
 
 
-@router.patch("/expenses/{expense_id}", response_model=Expense, tags=["expenses"])
+@expenses_router.patch("/expenses/{expense_id}", response_model=Expense, tags=["expenses"])
 def correct_expense(expense_id: int, body: ExpenseCorrection, request: Request):
     """Correct the category of an expense (for example one that was routed to review)."""
     expense = request.app.state.repo.set_correction(expense_id, body.corrected_category)

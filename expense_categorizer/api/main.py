@@ -12,7 +12,7 @@ from ..preprocessing import InvalidInput
 from ..repository import ExpenseRepository
 from .demo import router as demo_router
 from .reports import router as reports_router
-from .routes import router
+from .routes import expenses_router, router
 
 
 def create_app(
@@ -29,6 +29,7 @@ def create_app(
     app.state.session_factory = getattr(app.state.repo, "session_factory", None)  # None = no database
     app.state.demo = build_demo_service(settings)  # frozen answers; needs only the recording file
     app.include_router(router)
+    app.include_router(expenses_router)
     app.include_router(reports_router)
     app.include_router(demo_router)
 

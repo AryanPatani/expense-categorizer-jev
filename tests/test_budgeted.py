@@ -85,9 +85,10 @@ def _live_client(test_db_url, total_cap=24000, daily_cap=2400):
     """App whose service went through the factory path: real Jev + stub client, wrapped."""
     jev, stub = _jev_with_stub()
     settings = Settings(categorizer_mode="jev", database_url=test_db_url,
-                        live_total_cap=total_cap, live_daily_cap=daily_cap)
+                        live_total_cap=total_cap, live_daily_cap=daily_cap,
+                        api_key="test-key-123")
     app = create_app(settings=settings, categorizer=jev, repo=InMemoryExpenseRepository())
-    return TestClient(app), stub
+    return TestClient(app, headers={"X-API-Key": "test-key-123"}), stub
 
 
 def test_wrapper_delegates_and_exposes_inner(session_factory, db_session):

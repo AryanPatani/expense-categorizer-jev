@@ -1,12 +1,14 @@
 """Reporting endpoints. They need PostgreSQL (the queries use date_trunc and window functions)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from .. import reports
 from ..schemas import MonthlyTotal, ReviewShare, TopCategory
+from .auth import require_api_key
 
-router = APIRouter(prefix="/reports", tags=["reports"])
+router = APIRouter(prefix="/reports", tags=["reports"],
+                       dependencies=[Depends(require_api_key)])  # reports need X-API-Key
 
 
 def _session(request: Request):
